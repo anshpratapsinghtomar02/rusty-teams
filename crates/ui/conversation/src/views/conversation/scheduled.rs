@@ -398,6 +398,12 @@ impl ConversationView {
                 }
                 ScheduledAction::SendNow => {
                     let mut outgoing = scheduled_outgoing(&call_draft);
+                    let quoted_ids: Vec<String> = outgoing
+                        .replies
+                        .iter()
+                        .map(|reply| reply.message_id.clone())
+                        .collect();
+                    engine.validate_scheduled_send_now(&call_draft.inner_thread_id, &quoted_ids)?;
                     outgoing.mentions = engine
                         .with_graph_ids(
                             conversation_of(&call_draft.inner_thread_id),

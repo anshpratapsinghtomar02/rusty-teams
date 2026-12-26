@@ -161,6 +161,36 @@ impl<R: Remote> SyncEngine<R> {
         self.remote.cancel_scheduled(draft_id).await
     }
 
+    /// Ensures restored channel quotes exist in the local store and belong to the draft's thread
+    /// before `SendNow` cancels the server draft.
+    pub fn validate_scheduled_send_now(
+        &self,
+        inner_thread_id: &str,
+        quoted_ids: &[String],
+    ) -> Result<()> {
+        if quoted_ids.is_empty() {
+            return Ok(());
+        }
+        let Some((conversation_id, expected_root)) = inner_thread_id.split_once(";messageid=")
+        else {
+            return Ok(());
+        };
+        let known = self.store.messages_by_id(conversation_id, quoted_ids)?;
+        for id in quoted_ids {
+            let Some(record) = known.get(id) else {
+                return Err(Error::Unsupported("a quoted message not in cache"));
+            };
+            let root = record
+                .reply_to_id
+                .as_deref()
+                .unwrap_or(record.message_id.as_str());
+            if root != expected_root {
+                return Err(Error::Unsupported("a quote outside the selected thread"));
+            }
+        }
+        Ok(())
+    }
+
     async fn scheduled_content(
         &self,
         conversation_id: &str,
