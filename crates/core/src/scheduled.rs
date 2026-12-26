@@ -1,9 +1,10 @@
 use chatsvc::{ConversationRef, ScheduledDraft};
 use chrono::{DateTime, Utc};
+use graph::FileReference;
 use store::MessageImportance;
 
 use crate::actions::{RecoveredChat, is_meeting_thread};
-use crate::compose_drafts::{ComposeContent, compose_content_with_quotes};
+use crate::compose_drafts::{ComposeContent, compose_content_with_quotes_and_files};
 use crate::engine::{Conversation, SyncEngine};
 use crate::error::{Error, Result};
 use crate::mentions::{MentionInput, ensure_allowed_in_chat};
@@ -34,11 +35,12 @@ impl<R: Remote> SyncEngine<R> {
         mentions: &[MentionInput],
         send_at: DateTime<Utc>,
     ) -> Result<(ScheduledDraft, Option<RecoveredChat>)> {
-        self.schedule_message_with_quotes(
+        self.schedule_message_with_quotes_and_files(
             conversation_id,
             thread_root_id,
             html,
             mentions,
+            &[],
             &[],
             send_at,
         )
@@ -54,6 +56,50 @@ impl<R: Remote> SyncEngine<R> {
         quoted_ids: &[String],
         send_at: DateTime<Utc>,
     ) -> Result<(ScheduledDraft, Option<RecoveredChat>)> {
+        self.schedule_message_with_quotes_and_files(
+            conversation_id,
+            thread_root_id,
+            html,
+            mentions,
+            quoted_ids,
+            &[],
+            send_at,
+        )
+        .await
+    }
+
+    pub async fn schedule_message_with_files(
+        &self,
+        conversation_id: &str,
+        thread_root_id: Option<&str>,
+        html: &str,
+        mentions: &[MentionInput],
+        files: &[FileReference],
+        send_at: DateTime<Utc>,
+    ) -> Result<(ScheduledDraft, Option<RecoveredChat>)> {
+        self.schedule_message_with_quotes_and_files(
+            conversation_id,
+            thread_root_id,
+            html,
+            mentions,
+            &[],
+            files,
+            send_at,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn schedule_message_with_quotes_and_files(
+        &self,
+        conversation_id: &str,
+        thread_root_id: Option<&str>,
+        html: &str,
+        mentions: &[MentionInput],
+        quoted_ids: &[String],
+        files: &[FileReference],
+        send_at: DateTime<Utc>,
+    ) -> Result<(ScheduledDraft, Option<RecoveredChat>)> {
         let attempt = match self.inner_thread_id(conversation_id, thread_root_id) {
             Ok((id, conversation)) => {
                 let content = self
@@ -64,6 +110,7 @@ impl<R: Remote> SyncEngine<R> {
                         mentions,
                         quoted_ids,
                         "",
+                        files,
                     )
                     .await?;
                 let name = self.display_name().await?;
@@ -85,6 +132,7 @@ impl<R: Remote> SyncEngine<R> {
                         mentions,
                         quoted_ids,
                         "",
+                        files,
                     )
                     .await?;
                 let name = self.display_name().await?;
@@ -116,7 +164,7 @@ impl<R: Remote> SyncEngine<R> {
         html: &str,
         mentions: &[MentionInput],
     ) -> Result<ScheduledDraft> {
-        self.update_scheduled_with_quotes(draft, html, mentions, &[])
+        self.update_scheduled_with_quotes_and_files(draft, html, mentions, &[], &[])
             .await
     }
 
@@ -126,6 +174,29 @@ impl<R: Remote> SyncEngine<R> {
         html: &str,
         mentions: &[MentionInput],
         quoted_ids: &[String],
+    ) -> Result<ScheduledDraft> {
+        self.update_scheduled_with_quotes_and_files(draft, html, mentions, quoted_ids, &[])
+            .await
+    }
+
+    pub async fn update_scheduled_with_files(
+        &self,
+        draft: &ScheduledDraft,
+        html: &str,
+        mentions: &[MentionInput],
+        files: &[FileReference],
+    ) -> Result<ScheduledDraft> {
+        self.update_scheduled_with_quotes_and_files(draft, html, mentions, &[], files)
+            .await
+    }
+
+    pub async fn update_scheduled_with_quotes_and_files(
+        &self,
+        draft: &ScheduledDraft,
+        html: &str,
+        mentions: &[MentionInput],
+        quoted_ids: &[String],
+        files: &[FileReference],
     ) -> Result<ScheduledDraft> {
         let conversation_id = draft
             .inner_thread_id
@@ -149,6 +220,7 @@ impl<R: Remote> SyncEngine<R> {
                 mentions,
                 quoted_ids,
                 &draft.html,
+                files,
             )
             .await?;
         let display_name = self.display_name().await?;
@@ -161,6 +233,7 @@ impl<R: Remote> SyncEngine<R> {
         self.remote.cancel_scheduled(draft_id).await
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn scheduled_content(
         &self,
         conversation_id: &str,
@@ -169,6 +242,7 @@ impl<R: Remote> SyncEngine<R> {
         mentions: &[MentionInput],
         quoted_ids: &[String],
         saved_html: &str,
+        files: &[FileReference],
     ) -> Result<ComposeContent> {
         let mentions = match conversation {
             Conversation::Chat => {
@@ -192,9 +266,16 @@ impl<R: Remote> SyncEngine<R> {
                 })
                 .collect()
         };
-        compose_content_with_quotes(html, &mentions, MessageImportance::Normal, &quoted).ok_or(
-            Error::Unsupported("a team or tag mention in a scheduled message"),
+        compose_content_with_quotes_and_files(
+            html,
+            &mentions,
+            MessageImportance::Normal,
+            &quoted,
+            files,
         )
+        .ok_or(Error::Unsupported(
+            "a team or tag mention in a scheduled message",
+        ))
     }
 
     fn inner_thread_id(
