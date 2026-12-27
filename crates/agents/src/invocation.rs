@@ -10,7 +10,6 @@ const APP_STOP_SCRIPT: &str = r#"for p in $(pgrep -f -- "$1"); do c=$(tr '\0' ' 
 /// `kill -9 -- -1234` is an error in dash, the `sh` of Debian and Ubuntu.
 const KILL_SCRIPT: &str = r#"if [ -d /proc/self ]; then tr '\0' ' ' <"/proc/$1/cmdline"; else ps -ww -o args= -p "$1"; fi 2>/dev/null | grep -qaF -- "$2" && [ "$1" -gt 1 ] && { kill -s KILL -- "-$1" 2>/dev/null || kill -9 "$1"; }"#;
 const SESSION_FLAG: &str = "--session-id {session_id}";
-const OPENCODE_SESSION_FLAG: &str = "--session {session_id}";
 const RESUME_FLAG: &str = "--resume {session_id}";
 const WSL_SCRIPT: &str = r#"case "$1" in "~"|"~/"*) dir="$HOME${1#\~}";; *) dir="$1";; esac; case "$dir" in */.rusty-teams/answer|*/.rusty-teams/build|*/.rusty-teams/build/*) mkdir -p "$dir" || exit;; esac; cd "$dir" && shift && exec "$@""#;
 
@@ -110,14 +109,12 @@ fn opencode_config_json(endpoint: &McpEndpoint) -> String {
     serde_json::json!({
         "$schema": "https://opencode.ai/config.json",
         "mcp": {
-            "servers": {
-                "teams": {
-                    "type": "remote",
-                    "url": endpoint.url,
-                    "enabled": true,
-                    "oauth": false,
-                    "headers": {"Authorization": format!("Bearer {}", endpoint.token)},
-                }
+            "teams": {
+                "type": "remote",
+                "url": endpoint.url,
+                "enabled": true,
+                "oauth": false,
+                "headers": {"Authorization": format!("Bearer {}", endpoint.token)},
             }
         }
     })
@@ -425,29 +422,33 @@ fn resume_with_flag(
     let resuming_profile = AgentProfile {
         command: if profile.command.contains(SESSION_FLAG) {
             profile.command.replace(SESSION_FLAG, flag)
-        } else if profile.output == crate::profile::OutputFormat::OpenCodeJsonl
-            && !profile.command.contains(OPENCODE_SESSION_FLAG)
-        {
-            if profile.command.contains("{prompt}") {
-                profile
-                    .command
-                    .replace("{prompt}", &format!("{OPENCODE_SESSION_FLAG} {{prompt}}"))
-            } else {
-                format!("{} {OPENCODE_SESSION_FLAG}", profile.command)
-            }
         } else {
             profile.command.clone()
         },
         ..profile.clone()
     };
-    build_invocation(
+    let mut plan = build_invocation(
         &resuming_profile,
         action,
         prompt,
         session_id,
         mcp,
         mcp_config_directory,
-    )
+    )?;
+    if profile.output == crate::profile::OutputFormat::OpenCodeJsonl
+        && !profile.command.contains("--session")
+    {
+        let insert_at = if profile.command.contains("{prompt}") && !plan.run.args.is_empty() {
+            plan.run.args.len() - 1
+        } else {
+            plan.run.args.len()
+        };
+        plan.run.args.splice(
+            insert_at..insert_at,
+            ["--session".to_string(), session_id.to_string()],
+        );
+    }
+    Ok(plan)
 }
 
 pub fn open_session_invocation(
@@ -1355,8 +1356,14 @@ mod tests {
             |(key, value)| key == "OPENCODE_CONFIG" && value == &config_path.to_string_lossy()
         ));
         let written = std::fs::read_to_string(config_path).unwrap();
-        assert!(written.contains("Bearer secret-tok"));
-        assert!(written.contains("http://127.0.0.1:4321/mcp"));
+        let parsed: serde_json::Value = serde_json::from_str(&written).unwrap();
+        assert!(parsed["mcp"].get("servers").is_none());
+        assert_eq!(parsed["mcp"]["teams"]["type"], "remote");
+        assert_eq!(parsed["mcp"]["teams"]["url"], "http://127.0.0.1:4321/mcp");
+        assert_eq!(
+            parsed["mcp"]["teams"]["headers"]["Authorization"],
+            "Bearer secret-tok"
+        );
 
         let resumed = resume_invocation(
             &profile,
@@ -1369,5 +1376,28 @@ mod tests {
         .unwrap();
         assert!(resumed.run.args.contains(&"--session".to_string()));
         assert!(resumed.run.args.contains(&"ses_abc_123".to_string()));
+
+        let mut quoted = profile.clone();
+        quoted.command = r#"opencode run --format json "{prompt}""#.to_string();
+        let resumed_quoted = resume_invocation(
+            &quoted,
+            &action,
+            "continue now",
+            "ses_abc_123",
+            Some(&endpoint),
+            Some(directory.path()),
+        )
+        .unwrap();
+        assert_eq!(
+            resumed_quoted.run.args,
+            vec![
+                "run",
+                "--format",
+                "json",
+                "--session",
+                "ses_abc_123",
+                "continue now",
+            ]
+        );
     }
 }

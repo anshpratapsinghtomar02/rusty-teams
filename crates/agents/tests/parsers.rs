@@ -157,3 +157,23 @@ fn opencode_jsonl_parses_steps_text_session_and_finish() {
     );
     assert!(parser.finish().is_empty());
 }
+
+#[test]
+fn opencode_jsonl_emits_empty_final_for_tool_only_stop() {
+    let mut parser = OutputParser::new(OutputFormat::OpenCodeJsonl);
+    assert_eq!(
+        parser.feed(r#"{"type":"tool_use","sessionID":"ses_tool_1","part":{"tool":"write_message","state":{"status":"completed"}}}"#),
+        vec![
+            RunEvent::SessionId("ses_tool_1".to_string()),
+            RunEvent::Step("write_message".to_string()),
+        ]
+    );
+    assert_eq!(
+        parser.feed(r#"{"type":"step_finish","sessionID":"ses_tool_1","part":{"reason":"stop"}}"#),
+        vec![
+            RunEvent::SessionId("ses_tool_1".to_string()),
+            RunEvent::Final(String::new()),
+        ]
+    );
+    assert!(parser.finish().is_empty());
+}
