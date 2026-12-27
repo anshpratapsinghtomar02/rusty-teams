@@ -2586,6 +2586,7 @@ state:
     now_offline: Ora offline
     following: "Ora segui lo stato di presenza di %{name}"
     unfollowing: "Non segui più lo stato di presenza di %{name}"
+    follow_limit: "Puoi seguire al massimo %{limit} persone"
     out_of_office: Fuori sede
     in_call: In chiamata
     in_meeting: In riunione

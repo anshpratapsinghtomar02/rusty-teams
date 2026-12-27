@@ -2586,6 +2586,7 @@ state:
     now_offline: "غير متصل الآن"
     following: "أنت الآن تتابع حالة %{name}"
     unfollowing: "لم تعد تتابع حالة %{name}"
+    follow_limit: "يمكنك متابعة %{limit} أشخاص كحد أقصى"
     out_of_office: "خارج المكتب"
     in_call: "في مكالمة"
     in_meeting: "في اجتماع"

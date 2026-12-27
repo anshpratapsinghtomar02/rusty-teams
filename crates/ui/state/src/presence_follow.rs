@@ -105,6 +105,17 @@ impl AppState {
         if follow == self.is_presence_followed(user_id) {
             return;
         }
+        if follow && self.followed_presence.len() >= chatsvc::MAX_FOLLOWED_CONTACTS {
+            let limit = chatsvc::MAX_FOLLOWED_CONTACTS.to_string();
+            self.raise_notice(
+                app_base::ui_locale::tr_with("state.presence.follow_limit", &[("limit", &limit)]),
+                None,
+                cx,
+            );
+            return;
+        }
+
+        let previous = self.followed_presence.clone();
         if follow {
             self.followed_presence.push(FollowedPerson {
                 user_id: user_id.to_owned(),
@@ -118,6 +129,63 @@ impl AppState {
         save_followed(&self.store, &self.followed_presence);
         self.raise_notice(follow_notice(name, follow), None, cx);
         self.changed(cx);
+
+        let Some(engine_or_demo) = self.chat_action_engine(cx) else {
+            self.followed_presence = previous;
+            save_followed(&self.store, &self.followed_presence);
+            self.changed(cx);
+            return;
+        };
+        let Some(engine) = engine_or_demo else {
+            return;
+        };
+        let target_user = user_id.to_owned();
+        let notice_label = notify_when_available();
+        self.run_chat_action(
+            notice_label,
+            async move { engine.set_followed_contact(&target_user, follow).await },
+            move |state, cx| {
+                state.followed_presence = previous;
+                save_followed(&state.store, &state.followed_presence);
+                state.changed(cx);
+            },
+            |_, _| {},
+            cx,
+        );
+    }
+
+    pub fn refresh_followed_presence(&mut self, cx: &mut Context<Self>) {
+        let Some(engine) = self.engine.clone() else {
+            return;
+        };
+        let read = crate::runtime::spawn(async move { engine.followed_contacts().await });
+        cx.spawn(async move |this, cx| {
+            let contacts = match read.await {
+                Ok(Ok(contacts)) => contacts,
+                Ok(Err(error)) => {
+                    log::warn!("followed contacts not read: {error}");
+                    return;
+                }
+                Err(_) => return,
+            };
+            let updated: Vec<FollowedPerson> = contacts
+                .into_iter()
+                .map(|c| FollowedPerson {
+                    user_id: c.user_id,
+                    name: c.name,
+                })
+                .collect();
+            this.update(cx, |state, cx| {
+                if state.followed_presence != updated {
+                    state.followed_presence = updated;
+                    save_followed(&state.store, &state.followed_presence);
+                    state.watch_followed_presence(cx);
+                    state.changed(cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub fn watch_followed_presence(&mut self, cx: &mut Context<Self>) {

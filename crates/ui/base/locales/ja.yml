@@ -2271,6 +2271,7 @@ state:
     now_offline: "オフラインになりました"
     following: "%{name} のプレゼンスのフォローを開始しました"
     unfollowing: "%{name} のプレゼンスのフォローを解除しました"
+    follow_limit: "フォローできるのは最大 %{limit} 人までです"
     out_of_office: "外出中"
     in_call: "通話中"
     in_meeting: "会議中"

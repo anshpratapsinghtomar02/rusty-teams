@@ -22,6 +22,7 @@ pub mod drafts;
 pub mod emotions;
 pub mod endpoints;
 mod error;
+pub mod followed_contacts;
 pub mod forward;
 pub mod gifs;
 pub mod google_calendar;
@@ -106,6 +107,7 @@ pub use copy_restriction::copy_blocked;
 pub use drafts::{ComposeDraft, DraftList, ScheduledDraft, ScheduledDrafts};
 pub use emotions::{EmotionReaction, MessageEmotions, parse_message_emotions, user_id_from_mri};
 pub use error::{Error, Result};
+pub use followed_contacts::{FollowedContact, FollowedContactsClient, MAX_FOLLOWED_CONTACTS};
 pub use forward::{ForwardResult, MAX_FORWARD_MESSAGES};
 pub use gifs::{Gif, Gifs};
 pub use google_calendar::{

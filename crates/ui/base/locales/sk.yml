@@ -2586,6 +2586,7 @@ state:
     now_offline: "Teraz offline"
     following: "Teraz sledujete stav prítomnosti používateľa %{name}"
     unfollowing: "Už nesledujete stav prítomnosti používateľa %{name}"
+    follow_limit: "Môžete sledovať najviac %{limit} ľudí"
     out_of_office: "Mimo kancelárie"
     in_call: "Práve telefonuje"
     in_meeting: "Na schôdzi"

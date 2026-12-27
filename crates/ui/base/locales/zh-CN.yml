@@ -2586,6 +2586,7 @@ state:
     now_offline: "现已脱机"
     following: "你已开始关注 %{name} 的状态"
     unfollowing: "你已不再关注 %{name} 的状态"
+    follow_limit: "最多只能关注 %{limit} 人"
     out_of_office: "外出"
     in_call: "通话中"
     in_meeting: "正在开会"

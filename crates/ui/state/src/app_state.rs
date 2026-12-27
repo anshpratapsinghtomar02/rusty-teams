@@ -660,6 +660,7 @@ impl AppState {
         self.refresh_sound_settings(cx);
         self.refresh_chat_settings(cx);
         self.refresh_app_bar_order(cx);
+        self.refresh_followed_presence(cx);
     }
 
     pub fn refresh_app_bar_order(&mut self, cx: &mut Context<Self>) {

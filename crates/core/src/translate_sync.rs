@@ -142,4 +142,12 @@ impl<R: Remote> SyncEngine<R> {
             .save_sound_settings(user_mri, previous, updated)
             .await
     }
+
+    pub async fn followed_contacts(&self) -> Result<Vec<chatsvc::FollowedContact>> {
+        self.remote.followed_contacts().await
+    }
+
+    pub async fn set_followed_contact(&self, user_id: &str, follow: bool) -> Result<()> {
+        self.remote.set_followed_contact(user_id, follow).await
+    }
 }

@@ -2586,6 +2586,7 @@ state:
     now_offline: "Hiện đã ngoại tuyến"
     following: "Bạn đang theo dõi trạng thái hiện diện của %{name}"
     unfollowing: "Bạn không còn theo dõi trạng thái hiện diện của %{name}"
+    follow_limit: "Bạn chỉ có thể theo dõi tối đa %{limit} người"
     out_of_office: "Vắng mặt tại văn phòng"
     in_call: "Đang gọi điện"
     in_meeting: "Đang họp"

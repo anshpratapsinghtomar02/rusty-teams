@@ -2586,6 +2586,7 @@ state:
     now_offline: "이제 오프라인"
     following: "이제 %{name}의 현재 상태를 팔로우하고 있습니다."
     unfollowing: "더 이상 %{name}의 현재 상태를 팔로우하지 않습니다."
+    follow_limit: "최대 %{limit}명까지 팔로우할 수 있습니다"
     out_of_office: "부재 중"
     in_call: "통화 중"
     in_meeting: "모임 중"

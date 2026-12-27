@@ -2586,6 +2586,7 @@ state:
     now_offline: Şimdi çevrimdışı
     following: Artık %{name} kişisinin durumunu takip ediyorsunuz
     unfollowing: Artık %{name} kişisinin durumunu takip etmiyorsunuz
+    follow_limit: "En fazla %{limit} kişiyi takip edebilirsiniz"
     out_of_office: Ofis dışında
     in_call: Aramada
     in_meeting: Toplantıda

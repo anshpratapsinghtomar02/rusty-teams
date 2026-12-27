@@ -2586,6 +2586,7 @@ state:
     now_offline: "Teraz offline"
     following: "Śledzisz teraz stan obecności: %{name}"
     unfollowing: "Nie śledzisz już stanu obecności: %{name}"
+    follow_limit: "Możesz obserwować maksymalnie %{limit} osób"
     out_of_office: "Poza biurem"
     in_call: "W trakcie połączenia"
     in_meeting: "Na spotkaniu"

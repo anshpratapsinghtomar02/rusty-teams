@@ -2586,6 +2586,7 @@ state:
     now_offline: "Теперь не в сети"
     following: "Теперь вы отслеживаете присутствие %{name}"
     unfollowing: "Вы больше не отслеживаете присутствие %{name}"
+    follow_limit: "Можно отслеживать не более %{limit} человек"
     out_of_office: "Нет на месте"
     in_call: "На звонке"
     in_meeting: "На собрании"

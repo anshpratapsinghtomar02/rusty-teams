@@ -3,6 +3,7 @@ use std::sync::atomic::AtomicBool;
 
 use chatsvc::compose_copilot::{ComposeCopilot, ComposeRewrite};
 use chatsvc::copilot::{Copilot, CopilotAsk};
+use chatsvc::followed_contacts::{FollowedContact, FollowedContactsClient};
 use chatsvc::sound_settings::{SoundSettings, SoundSettingsClient};
 use chatsvc::substrate_search::{
     QueryRequest, QueryResults, SearchIdentity, SearchSession, SubstrateSearch, Suggestions,
@@ -697,6 +698,14 @@ pub trait Remote {
 
     async fn sound_settings(&self) -> Result<SoundSettings> {
         Err(Error::Unsupported("sound settings"))
+    }
+
+    async fn followed_contacts(&self) -> Result<Vec<FollowedContact>> {
+        Err(Error::Unsupported("followed contacts"))
+    }
+
+    async fn set_followed_contact(&self, _user_id: &str, _follow: bool) -> Result<()> {
+        Err(Error::Unsupported("followed contacts"))
     }
 
     async fn chat_settings(&self) -> Result<ChatSettingsDocument> {
@@ -1884,6 +1893,23 @@ impl Remote for Graph {
 
     async fn sound_settings(&self) -> Result<SoundSettings> {
         Ok(SoundSettingsClient::new(self.session()).read().await?)
+    }
+
+    async fn followed_contacts(&self) -> Result<Vec<FollowedContact>> {
+        Ok(FollowedContactsClient::new(self.session())
+            .read_followed()
+            .await?)
+    }
+
+    async fn set_followed_contact(&self, user_id: &str, follow: bool) -> Result<()> {
+        let tenant_id = if follow {
+            self.my_tenant_id().await.unwrap_or_default()
+        } else {
+            String::new()
+        };
+        Ok(FollowedContactsClient::new(self.session())
+            .set_followed(&tenant_id, user_id, follow)
+            .await?)
     }
 
     async fn chat_settings(&self) -> Result<ChatSettingsDocument> {
