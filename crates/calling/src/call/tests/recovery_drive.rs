@@ -4178,3 +4178,111 @@ async fn direct_hold_for_switch_cancel_before_remote_set_clears_hold() {
     }
     assert!(matches!(result, Ok(Ok(()))) && finished, "{result:?}");
 }
+
+#[tokio::test]
+async fn direct_hold_true_before_remote_set_stays_pending_and_local() {
+    let tab = Arc::new(MeetingTab::default());
+    let session = Session::with_transport(
+        tab,
+        SessionConfig {
+            native_http: false,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let (engine, _events, _stop) = CallEngine::with_endpoint(
+        session.clone(),
+        session,
+        EngineConfig::default(),
+        crate::signaling::SelfIdentity {
+            object_id: "local".into(),
+            display_name: "Demo".into(),
+        },
+        endpoint("before"),
+        Liveness::default(),
+        None,
+        crate::signaling::EPCONV_URL,
+    );
+    let options = CallOptions {
+        audio: AudioMode::Silence,
+        video: VideoMode::Pattern,
+        relay_host: "127.0.0.1".into(),
+        reconnect_window: Duration::from_secs(120),
+        data_channel: false,
+        trace: false,
+        ..Default::default()
+    };
+    let plan = Plan::Outgoing(CallSpec::Meeting(MeetingTarget {
+        thread_id: "demo".into(),
+        message_id: None,
+        tenant_id: "tenant".into(),
+        organizer_id: "organizer".into(),
+        meeting_data: None,
+    }));
+    let (mut handle, mut control) = crate::control::call_channel();
+    let mut live = Live::default();
+    let mut state = CallState::Connecting;
+    let mut report = CallReport::default();
+    let timeline = Timeline::new(false);
+    let mut phase = 0u8;
+    let mut finished = false;
+    let mut updates = Vec::new();
+    let commands = handle.commands.clone();
+    let before_tick = |s: &mut setup::DriveState, _: &CallState, _control: &mut CallControl| {
+        while let Ok(update) = handle.updates.try_recv() {
+            updates.push(update);
+        }
+        if finished {
+            return;
+        }
+        match phase {
+            0 => {
+                make_direct(s);
+                s.remote_set = false;
+                s.muted = false;
+                commands.send(CallCommand::Hold(true)).unwrap();
+                commands.send(CallCommand::Mute(MuteCommand::Mute)).unwrap();
+                phase = 1;
+            }
+            1 if s.muted => {
+                assert!(!s.remote_set);
+                assert_eq!(s.hold_requested, Some(true));
+                let hold_updates: Vec<_> = updates
+                    .iter()
+                    .filter_map(|u| match u {
+                        CallUpdate::Hold(h) => Some(*h),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(hold_updates, vec![HoldState::Local]);
+                finished = true;
+                let _ = commands.send(CallCommand::Hangup);
+            }
+            _ => {}
+        }
+    };
+    let result = timeout(
+        Duration::from_secs(15),
+        drive(
+            &engine.inner,
+            &options,
+            &timeline,
+            &Arc::default(),
+            plan,
+            &mut live,
+            &mut control,
+            &mut state,
+            &mut report,
+            before_tick,
+        ),
+    )
+    .await;
+    for peer in &live.peers {
+        peer.close();
+    }
+    if let Some(broker) = live.broker {
+        broker.abort();
+    }
+    assert!(matches!(result, Ok(Ok(()))) && finished, "{result:?}");
+}

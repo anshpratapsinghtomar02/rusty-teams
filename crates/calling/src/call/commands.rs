@@ -1655,12 +1655,17 @@ pub(super) async fn on_command(
                 s.switch_held = false;
             }
             if !s.remote_set {
-                if !hold && (cleared_switch || s.hold_requested == Some(true)) {
+                if hold {
+                    s.hold_requested = Some(true);
+                    stop_direct_camera_for_hold(s, control);
+                } else if cleared_switch || s.hold_requested == Some(true) {
                     s.hold_requested = None;
-                    mic_start::silence_sent_audio(s, live, control);
-                    settle_direct_hold(s, control);
-                    settle_share_pause(s, control, timeline);
+                } else {
+                    return Ok(DriveStep::Next);
                 }
+                mic_start::silence_sent_audio(s, live, control);
+                settle_direct_hold(s, control);
+                settle_share_pause(s, control, timeline);
                 return Ok(DriveStep::Next);
             }
             if cleared_switch && !s.local_hold && !s.hold_asked() {
